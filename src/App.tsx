@@ -128,6 +128,15 @@ export default function App() {
   }, [documentSource.kind, documentSource.url]);
 
   useEffect(() => {
+    if (!isInstallerOpen) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setIsInstallerOpen(false);
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isInstallerOpen]);
+
+  useEffect(() => {
     const controller = new AbortController();
     const api = activePlugin.api();
     setDemo((current) => ({ status: 'loading', pages: current.pages, pageCount: current.pageCount }));
@@ -315,45 +324,11 @@ export default function App() {
               type="button"
               onClick={() => {
                 setInstallError(null);
-                setIsInstallerOpen((isOpen) => !isOpen);
+                setIsInstallerOpen(true);
               }}
             >
-              {isInstallerOpen ? 'Close installer' : 'Install plugin'}
+              Install plugin
             </button>
-            {isInstallerOpen ? (
-              <div className="runtime-installer">
-                <textarea
-                  aria-label="Runtime plugin source"
-                  spellCheck={false}
-                  value={pluginSource}
-                  onChange={(event) => setPluginSource(event.target.value)}
-                />
-                <div className="runtime-installer-actions">
-                  <span>{pluginSource.length.toLocaleString()} chars</span>
-                  <div>
-                    <button
-                      className="ghost-action"
-                      type="button"
-                      onClick={() => {
-                        setInstallError(null);
-                        setPluginSource(RUNTIME_PLUGIN_EXAMPLE_SOURCE);
-                      }}
-                    >
-                      Example
-                    </button>
-                    <button
-                      className="upload-button"
-                      disabled={isInstallingPlugin}
-                      type="button"
-                      onClick={installRuntimePlugin}
-                    >
-                      {isInstallingPlugin ? 'Installing' : 'Install'}
-                    </button>
-                  </div>
-                </div>
-                {installError ? <div className="runtime-install-error">{installError}</div> : null}
-              </div>
-            ) : null}
           </div>
 
           <div className="rail-section lens-results-section">
@@ -373,6 +348,120 @@ export default function App() {
           </div>
         </aside>
       </main>
+
+      {isInstallerOpen ? (
+        <InstallerModal
+          error={installError}
+          isInstalling={isInstallingPlugin}
+          onClose={() => setIsInstallerOpen(false)}
+          onInstall={installRuntimePlugin}
+          onResetExample={() => {
+            setInstallError(null);
+            setPluginSource(RUNTIME_PLUGIN_EXAMPLE_SOURCE);
+          }}
+          onSourceChange={setPluginSource}
+          source={pluginSource}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function InstallerModal({
+  error,
+  isInstalling,
+  onClose,
+  onInstall,
+  onResetExample,
+  onSourceChange,
+  source,
+}: {
+  readonly error: string | null;
+  readonly isInstalling: boolean;
+  readonly onClose: () => void;
+  readonly onInstall: () => void;
+  readonly onResetExample: () => void;
+  readonly onSourceChange: (next: string) => void;
+  readonly source: string;
+}) {
+  const lineCount = useMemo(() => Math.max(source.split('\n').length, 1), [source]);
+  const gutterDigits = useMemo(() => Array.from({ length: lineCount }, (_unused, index) => index + 1), [lineCount]);
+
+  return (
+    <div
+      className="installer-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Install runtime plugin"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="installer-modal">
+        <header className="installer-header">
+          <div>
+            <p className="eyebrow">Plugin installer</p>
+            <h2>Install runtime plugin</h2>
+            <p className="installer-subtitle">
+              Paste a plugin module below, then install it to add a new lens.
+            </p>
+          </div>
+          <button
+            aria-label="Close installer"
+            className="installer-close"
+            onClick={onClose}
+            type="button"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="installer-editor">
+          <div className="installer-editor-tabs">
+            <span className="installer-editor-tab">plugin.ts</span>
+          </div>
+          <div className="installer-editor-body">
+            <div aria-hidden="true" className="installer-editor-gutter">
+              {gutterDigits.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </div>
+            <textarea
+              aria-label="Runtime plugin source"
+              autoFocus
+              className="installer-editor-textarea"
+              onChange={(event) => onSourceChange(event.target.value)}
+              spellCheck={false}
+              value={source}
+            />
+          </div>
+          <div className="installer-editor-status">
+            <span>TypeScript</span>
+            <span>{source.length.toLocaleString()} chars · {lineCount} lines</span>
+          </div>
+        </div>
+
+        {error ? <div className="runtime-install-error">{error}</div> : null}
+
+        <div className="installer-actions">
+          <button className="ghost-action" type="button" onClick={onResetExample}>
+            Load example
+          </button>
+          <div>
+            <button className="ghost-action" type="button" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              className="upload-button"
+              disabled={isInstalling}
+              onClick={onInstall}
+              type="button"
+            >
+              {isInstalling ? 'Installing…' : 'Install plugin'}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
