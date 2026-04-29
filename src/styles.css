@@ -327,45 +327,176 @@ dd,
   justify-content: center;
 }
 
-.runtime-installer {
-  min-width: 0;
+.installer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
   display: grid;
-  gap: 9px;
+  place-items: center;
+  padding: clamp(18px, 4vw, 56px);
+  background: rgba(24, 32, 42, 0.42);
+  backdrop-filter: blur(2px);
+  animation: installer-fade 140ms ease-out;
 }
 
-.runtime-installer textarea {
-  width: 100%;
-  min-height: 260px;
-  resize: vertical;
+.installer-modal {
+  width: min(880px, 100%);
+  max-height: min(720px, 92vh);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: #10161c;
-  color: #edf3f0;
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.45;
-  padding: 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 28px 70px -30px rgba(23, 25, 29, 0.6);
+  padding: 18px 18px 16px;
+  animation: installer-rise 160ms ease-out;
 }
 
-.runtime-installer textarea:focus {
-  border-color: var(--green);
-  outline: 2px solid rgba(31, 122, 117, 0.2);
-}
-
-.runtime-installer-actions {
+.installer-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.installer-header h2 {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.installer-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 56ch;
+}
+
+.installer-close {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.installer-close:hover,
+.installer-close:focus-visible {
+  background: var(--panel-subtle);
+  color: var(--ink);
+  outline: none;
+}
+
+.installer-editor {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfd;
+  overflow: hidden;
+}
+
+.installer-editor-tabs {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-subtle);
+}
+
+.installer-editor-tab {
+  padding: 8px 14px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.installer-editor-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.installer-editor-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 10px 8px 10px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  color: #9aa6b1;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  user-select: none;
+  overflow: hidden;
+}
+
+.installer-editor-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: #fbfcfd;
+  color: #1f2933;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 10px 12px;
+  tab-size: 2;
+  caret-color: var(--green);
+}
+
+.installer-editor-textarea:focus {
+  background: #ffffff;
+}
+
+.installer-editor-status {
+  display: flex;
   justify-content: space-between;
   gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-subtle);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10px;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.runtime-installer-actions div {
+.installer-actions {
   display: flex;
-  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.installer-actions div {
+  display: flex;
+  gap: 8px;
+}
+
+@keyframes installer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes installer-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .runtime-install-error {
