@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "writing-lens",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-04-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "worker_loaders": [{ "binding": "LOADER" }],
+  "durable_objects": {
+    "bindings": [{ "name": "SESSIONS", "class_name": "SessionDurableObject" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SessionDurableObject"] }
+  ],
+  "r2_buckets": [
+    { "binding": "ARTIFACTS", "bucket_name": "writing-lens-artifacts" }
+  ],
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "GEMINI_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "2001",
+        "simple": { "limit": 30, "period": 60 }
+      },
+      {
+        "name": "INSTALL_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "2002",
+        "simple": { "limit": 10, "period": 60 }
+      }
+    ]
+  },
+  "observability": { "enabled": true }
+}
