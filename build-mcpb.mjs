@@ -18,9 +18,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const stage = path.join(here, ".mcpb-stage");
 const out = path.join(here, "writing-lens-mcp.mcpb");
 
-if (!existsSync(path.join(here, "dist", "mcp", "index.js"))) {
-  console.error("dist/mcp/index.js missing — run `npm run build` first.");
-  process.exit(1);
+for (const required of ["index.js", "viewer.html"]) {
+  if (!existsSync(path.join(here, "dist", "mcp", required))) {
+    console.error(`dist/mcp/${required} missing — run \`npm run build:mcp\` first.`);
+    process.exit(1);
+  }
 }
 
 const pkg = JSON.parse(readFileSync(path.join(here, "package.json"), "utf8"));

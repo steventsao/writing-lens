@@ -41,8 +41,9 @@ const lensSettingSchema = z.union([z.string(), z.number(), z.boolean()]);
 // Dev (tsx mcp/main.ts): repo dist/mcp/viewer.html relative to this source file.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VIEWER_CANDIDATES = [
-  path.join(HERE, "viewer.html"),
-  path.join(HERE, "..", "dist", "mcp", "viewer.html"),
+  path.join(HERE, "viewer.html"), // prod: dist/mcp/viewer.html (next to the bundle)
+  path.join(HERE, "..", "dist", "mcp", "viewer.html"), // dev after `build:mcp`
+  path.join(HERE, "..", "dist", "mcp-app", "viewer.html"), // dev after just `build:viewer`
 ];
 
 export function createServer(): McpServer {
