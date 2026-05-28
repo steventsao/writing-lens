@@ -4,3 +4,8 @@ node_modules
 .env.local
 .wrangler
 *.tsbuildinfo
+
+# hyperframes demo build artifacts
+demo/**/snapshots/
+demo/**/*.mp4
+demo/**/.hyperframes/

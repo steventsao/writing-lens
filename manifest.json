@@ -1,0 +1,47 @@
+{
+  "manifest_version": "0.3",
+  "name": "writing-lens-mcp",
+  "display_name": "Writing Lens",
+  "version": "0.1.0",
+  "description": "Run writing lenses over text — sentence length, abstractness, punctuation density, and a Gemini embedding axis — and view the results as an interactive highlight overlay with a ranked sentence list.",
+  "author": {
+    "name": "Steven Tsao",
+    "url": "https://github.com/steventsao"
+  },
+  "homepage": "https://github.com/steventsao/writing-lens",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/steventsao/writing-lens"
+  },
+  "support": "https://github.com/steventsao/writing-lens/issues",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/mcp/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/mcp/index.js"],
+      "env": {
+        "OPENROUTER_API_KEY": "${user_config.openrouter_api_key}"
+      }
+    }
+  },
+  "user_config": {
+    "openrouter_api_key": {
+      "type": "string",
+      "title": "OpenRouter API key",
+      "description": "Optional. Only the gemini-embedding lens needs it; the other three lenses work without any key.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "tools": [
+    { "name": "analyze_writing", "description": "Run a writing lens over text and show an interactive highlight overlay" },
+    { "name": "list_lenses", "description": "List the available writing lenses and the controls each accepts" }
+  ],
+  "keywords": ["writing", "lens", "text-analysis", "readability"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
