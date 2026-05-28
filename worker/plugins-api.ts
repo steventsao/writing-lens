@@ -191,6 +191,8 @@ function bundle(compiled: string) {
       'plugin.js': compiled,
       'host.js': HOST_SHIM_SOURCE,
     },
+    globalOutbound: null,
+    limits: { cpuMs: 1000 },
   };
 }
 
