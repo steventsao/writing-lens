@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Writing Lens — MCP UX</title>
+    <style>
+      :root {
+        --canvas: #f1ede5;
+        --panel: #ffffff;
+        --ink: #1b2230;
+        --muted: #6b7682;
+        --line: #dcd9d2;
+        --clay: #c15f3c;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      #root {
+        width: 1920px;
+        height: 1080px;
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(120% 120% at 70% 10%, #f6f2ea 0%, #ece6da 100%);
+        font-family: 'Montserrat', system-ui, sans-serif;
+        color: var(--ink);
+      }
+
+      /* ambient decorative glow */
+      .amb-glow {
+        position: absolute; border-radius: 50%;
+        filter: blur(80px); opacity: 0.5; z-index: 0;
+      }
+      .amb-glow.a { width: 760px; height: 760px; left: -160px; top: -200px; background: rgba(193,95,60,0.16); }
+      .amb-glow.b { width: 640px; height: 640px; right: -160px; bottom: -200px; background: rgba(81,105,180,0.12); }
+
+      /* host window */
+      .host-window {
+        position: absolute; left: 120px; top: 84px;
+        width: 1680px; height: 840px; z-index: 2;
+        background: var(--panel); border-radius: 18px;
+        box-shadow: 0 50px 120px -50px rgba(27,34,48,0.55), 0 0 0 1px rgba(27,34,48,0.04);
+        overflow: hidden; display: flex; flex-direction: column;
+      }
+      .titlebar {
+        height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 14px;
+        padding: 0 22px; border-bottom: 1px solid var(--line); background: #faf8f4;
+      }
+      .lights { display: flex; gap: 9px; }
+      .light { width: 13px; height: 13px; border-radius: 50%; }
+      .light.r { background: #e0695a; } .light.y { background: #e6b54e; } .light.g { background: #62b46e; }
+      .tb-title { font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+      .tb-badge {
+        font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500;
+        padding: 4px 9px; border-radius: 6px; background: rgba(193,95,60,0.12);
+        color: var(--clay); border: 1px solid rgba(193,95,60,0.25);
+      }
+      .theme-chip {
+        margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+        padding: 4px 10px; border-radius: 6px; background: #2a2622; color: #ece7df;
+        opacity: 0;
+      }
+
+      .split { flex: 1; display: flex; min-height: 0; }
+
+      /* ---- left: chat column ---- */
+      .chat-col {
+        width: 38%; flex: 0 0 38%; border-right: 1px solid var(--line);
+        padding: 26px 26px; display: flex; flex-direction: column; gap: 16px;
+        background: #fdfbf7;
+      }
+      .col-head { font-size: 14px; font-weight: 800; letter-spacing: 0.08em;
+        text-transform: uppercase; color: var(--muted); }
+      .msg { max-width: 92%; font-size: 19px; line-height: 1.45; padding: 14px 16px;
+        border-radius: 14px; }
+      .msg.user { align-self: flex-end; background: var(--clay); color: #fff;
+        border-bottom-right-radius: 5px; }
+      .msg.bot { align-self: flex-start; background: #f0ece4; color: var(--ink);
+        border-bottom-left-radius: 5px; }
+      .attach {
+        align-self: flex-end; display: inline-flex; align-items: center; gap: 8px;
+        font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--muted);
+        background: #fff; border: 1px solid var(--line); padding: 6px 10px; border-radius: 8px;
+      }
+      .attach .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--clay); }
+      .toolchip {
+        align-self: flex-start; font-family: 'IBM Plex Mono', monospace; font-size: 14px;
+        background: #1f1b17; color: #f3ede2; padding: 10px 13px; border-radius: 10px;
+        border-left: 3px solid var(--clay); letter-spacing: -0.01em;
+      }
+      .toolchip .k { color: #e0a878; }
+
+      /* ---- right: viewer column ---- */
+      .viewer-col { flex: 1; display: flex; flex-direction: column; min-width: 0;
+        background: var(--panel); }
+      .viewer-head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 20px; padding: 22px 26px 16px; border-bottom: 1px solid var(--line);
+      }
+      .vh-title-wrap { position: relative; }
+      .viewer-title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+      .viewer-title.swap { position: absolute; left: 0; top: 0; opacity: 0; }
+      .viewer-sub-wrap { position: relative; height: 22px; margin-top: 3px; }
+      .viewer-sub { font-size: 15px; color: var(--muted); position: absolute; left: 0; top: 0; }
+      .viewer-sub.swapsub { opacity: 0; }
+      .lab-wrap { position: relative; height: 16px; }
+      .lab.swaplab { position: absolute; left: 0; top: 0; opacity: 0; }
+      .statbar { display: flex; gap: 22px; }
+      .stat { display: flex; flex-direction: column; align-items: flex-end; }
+      .stat .v { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+      .stat .l { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+
+      .viewer-body { flex: 1; display: flex; min-height: 0; }
+      .page-wrap { flex: 1; padding: 24px 26px; min-width: 0; position: relative; }
+      .page-card {
+        position: relative; width: 100%; height: 100%; background: #fff;
+        border: 1px solid var(--line); border-radius: 10px;
+        box-shadow: 0 10px 30px -22px rgba(27,34,48,0.5);
+        overflow: hidden;
+      }
+      /* a "page" of text lines */
+      .tline { position: absolute; height: 13px; border-radius: 4px; background: #e7e9ec; }
+      /* colored highlight bar overlaying a sentence */
+      .hl {
+        position: absolute; height: 22px; border-radius: 6px; opacity: 0;
+        box-shadow: 0 0 0 0 rgba(0,0,0,0);
+      }
+
+      .analyzing {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 16px; color: var(--muted);
+        font-size: 18px; opacity: 0;
+      }
+      .spinner { width: 34px; height: 34px; border-radius: 50%;
+        border: 3px solid #e3e0d9; border-top-color: var(--clay); }
+
+      /* right sub-rail: legend + ranked list */
+      .rail { width: 270px; flex: 0 0 270px; border-left: 1px solid var(--line);
+        padding: 20px 18px; display: flex; flex-direction: column; gap: 16px; background: #fcfbf8; }
+      .legend { display: flex; flex-direction: column; gap: 8px; }
+      .legend .lab { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .legend-stops { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+      .lstop { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+      .lswatch { width: 13px; height: 13px; border-radius: 3px; }
+
+      .minimap { display: flex; gap: 4px; align-items: flex-end; height: 40px; }
+      .mbar { flex: 1; border-radius: 3px 3px 0 0; }
+
+      .ranked { display: flex; flex-direction: column; gap: 8px; }
+      .rhead { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .rrow { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center;
+        padding: 9px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line);
+        border-left: 3px solid var(--line); }
+      .rrow .pg { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; color: var(--muted); }
+      .rrow .ex { font-size: 13px; line-height: 1.3; color: var(--ink);
+        overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+      /* cursor */
+      .cursor { position: absolute; z-index: 50; width: 26px; height: 26px; opacity: 0;
+        left: 0; top: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
+
+      /* event bus */
+      .eventbus {
+        position: absolute; left: 120px; bottom: 28px; width: 1680px; height: 40px; z-index: 3;
+        display: flex; align-items: center; gap: 12px;
+      }
+      .eb-label { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #8a8276;
+        letter-spacing: 0.02em; }
+      .eb-pills { display: flex; gap: 10px; }
+      .pill {
+        font-family: 'IBM Plex Mono', monospace; font-size: 14px; padding: 7px 13px;
+        border-radius: 999px; background: #fff; color: #8a8276;
+        border: 1px solid var(--line); opacity: 0.55;
+      }
+
+      /* lower-third caption */
+      .lower {
+        position: absolute; left: 50%; transform: translateX(-50%); bottom: 92px; z-index: 5;
+        text-align: center; opacity: 0; width: 1100px;
+      }
+      .lower .big { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+      .lower .small { font-family: 'IBM Plex Mono', monospace; font-size: 15px; color: var(--muted); margin-top: 6px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="root" data-start="0" data-duration="26" data-width="1920" data-height="1080">
+      <div class="amb-glow a"></div>
+      <div class="amb-glow b"></div>
+
+      <!-- HOST WINDOW -->
+      <div class="host-window theme-bg">
+        <div class="titlebar theme-surface">
+          <div class="lights"><span class="light r"></span><span class="light y"></span><span class="light g"></span></div>
+          <span class="tb-title theme-ink">Claude</span>
+          <span class="tb-badge">MCP · writing-lens</span>
+          <span class="theme-chip" id="themeChip">theme: dark</span>
+        </div>
+
+        <div class="split">
+          <!-- LEFT CHAT -->
+          <div class="chat-col theme-surface">
+            <div class="col-head theme-muted">Conversation</div>
+            <div class="msg user" id="msg1">Which of these sentences run too long?</div>
+            <div class="attach" id="attach1"><span class="dot"></span>draft.txt · 1,204 chars</div>
+            <div class="msg bot" id="bot1">Running the sentence-length lens over your draft.</div>
+            <div class="toolchip" id="chip1"><span class="k">→ analyze_writing</span> { lens: "sentence-length" }</div>
+            <div class="msg user" id="msg2">now color by abstractness instead</div>
+            <div class="toolchip" id="chip2"><span class="k">→ analyze_writing</span> { lens: "abstractness" }</div>
+          </div>
+
+          <!-- RIGHT VIEWER -->
+          <div class="viewer-col theme-surface">
+            <div class="viewer-head">
+              <div class="vh-title-wrap">
+                <div class="viewer-title theme-ink" id="vtitleA">Sentence Length</div>
+                <div class="viewer-title swap theme-ink" id="vtitleB">Concrete ↔ Abstract</div>
+                <div class="viewer-sub-wrap">
+                  <div class="viewer-sub theme-muted" id="vsubA">Sentences colored by relative length</div>
+                  <div class="viewer-sub swapsub theme-muted" id="vsubB">Projected onto a concrete↔abstract axis</div>
+                </div>
+              </div>
+              <div class="statbar" id="statbar">
+                <div class="stat"><span class="v theme-ink">7</span><span class="l theme-muted">Sentences</span></div>
+                <div class="stat"><span class="v theme-ink">42</span><span class="l theme-muted">Avg chars</span></div>
+                <div class="stat"><span class="v theme-ink">103</span><span class="l theme-muted">Max chars</span></div>
+              </div>
+            </div>
+
+            <div class="viewer-body">
+              <div class="page-wrap">
+                <div class="page-card theme-surface" id="pageCard">
+                  <!-- text lines + highlight bars injected by script for precise placement -->
+                  <div class="analyzing theme-muted" id="analyzing">
+                    <div class="spinner" id="spinner"></div>
+                    Analyzing text…
+                  </div>
+                  <img class="cursor" id="cursor" alt="" src="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'&gt;&lt;path d='M5 3l15 9-7 1.6 4 7-3 1.6-4-7L5 18z' fill='white' stroke='%231b2230' stroke-width='1.4'/&gt;&lt;/svg&gt;" />
+                </div>
+              </div>
+
+              <div class="rail theme-surface">
+                <div class="legend" id="legend">
+                  <div class="lab-wrap">
+                    <span class="lab theme-muted" id="legLabA">Characters</span>
+                    <span class="lab swaplab theme-muted" id="legLabB">Abstractness</span>
+                  </div>
+                  <div class="legend-stops" id="legStops"></div>
+                </div>
+                <div class="minimap" id="minimap"></div>
+                <div class="ranked">
+                  <div class="rhead theme-muted">Longest sentences</div>
+                  <div class="rrow" id="rrow1"><span class="pg theme-muted">p1</span><span class="ex theme-ink">It was a very long, winding, comma-laden sentence that simply would not end…</span></div>
+                  <div class="rrow" id="rrow2"><span class="pg theme-muted">p1</span><span class="ex theme-ink">The argument sprawls across the page without pausing for breath or punctuation.</span></div>
+                  <div class="rrow" id="rrow3"><span class="pg theme-muted">p1</span><span class="ex theme-ink">Each clause adds another qualifier, another aside, another hedge.</span></div>
+                  <div class="rrow" id="rrow4"><span class="pg theme-muted">p1</span><span class="ex theme-ink">Brevity, by contrast, lands.</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EVENT BUS -->
+      <div class="eventbus" id="eventbus">
+        <span class="eb-label">MCP App lifecycle</span>
+        <div class="eb-pills">
+          <span class="pill" id="p_input">ontoolinput</span>
+          <span class="pill" id="p_result">ontoolresult</span>
+          <span class="pill" id="p_sync">interaction · sync-list</span>
+          <span class="pill" id="p_ctx">onhostcontextchanged</span>
+        </div>
+      </div>
+
+      <!-- LOWER THIRD -->
+      <div class="lower" id="lowerIntro">
+        <div class="big theme-ink">Writing Lens — an MCP App inside Claude</div>
+        <div class="small">tool + resource · the model picks the lens, you explore the result</div>
+      </div>
+      <div class="lower" id="lowerOutro">
+        <div class="big">The model picks the lens. You drive the exploration.</div>
+        <div class="small">analyze_writing → ontoolresult → hover-sync → re-lens → theme</div>
+      </div>
+
+      <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+      <script>
+        // ---- build text lines + highlight bars with deterministic placement ----
+        // page-card is ~ (col width - rail - paddings) x (body height). We place in % so it
+        // scales with the card. 7 sentences => 7 highlight bars over ~12 text lines.
+        const pageCard = document.getElementById('pageCard');
+
+        // 12 faux text lines (greys)
+        const lineRows = [
+          [8, 78], [14, 92], [20, 64],
+          [29, 88], [35, 96], [41, 52],
+          [50, 90], [56, 70],
+          [65, 84], [71, 94], [77, 60],
+          [86, 80],
+        ];
+        for (const [topPct, wPct] of lineRows) {
+          const d = document.createElement('div');
+          d.className = 'tline';
+          d.style.left = '6%';
+          d.style.top = topPct + '%';
+          d.style.width = wPct + '%';
+          pageCard.appendChild(d);
+        }
+
+        // 7 highlight bars: {top%, left%, width%, lenColor, absColor, id}
+        const bars = [
+          { id: 'hl0', top: 7,  left: 6,  w: 50, len: '#7d93a4', abs: '#2d8a70' },
+          { id: 'hl1', top: 13, left: 6,  w: 88, len: '#c2554a', abs: '#caa046' },
+          { id: 'hl2', top: 28, left: 6,  w: 70, len: '#b78524', abs: '#5169b4' },
+          { id: 'hl3', top: 40, left: 6,  w: 96, len: '#a93d35', abs: '#5169b4' }, // longest — hover target
+          { id: 'hl4', top: 49, left: 6,  w: 44, len: '#7d93a4', abs: '#2d8a70' },
+          { id: 'hl5', top: 64, left: 6,  w: 78, len: '#c98a3a', abs: '#caa046' },
+          { id: 'hl6', top: 85, left: 6,  w: 58, len: '#8aa0b0', abs: '#2d8a70' },
+        ];
+        for (const b of bars) {
+          const d = document.createElement('div');
+          d.className = 'hl';
+          d.id = b.id;
+          d.style.top = b.top + '%';
+          d.style.left = b.left + '%';
+          d.style.width = b.w + '%';
+          d.style.background = b.len;
+          pageCard.appendChild(d);
+        }
+
+        // legend swatches (palette-agnostic — recolored on re-lens; no text to mutate)
+        const legStops = document.getElementById('legStops');
+        const lenSwatch = ['#7d93a4', '#b78524', '#c2554a', '#a93d35'];
+        const absSwatch = ['#2d8a70', '#caa046', '#5169b4', '#3f4f8f'];
+        lenSwatch.forEach((c, i) => {
+          const s = document.createElement('span'); s.className = 'lswatch'; s.id = 'sw' + i;
+          s.style.background = c; s.style.width = '34px';
+          legStops.appendChild(s);
+        });
+
+        // minimap bars (heights ~ rank)
+        const minimap = document.getElementById('minimap');
+        const mh = [40, 95, 70, 100, 36, 78, 50];
+        const mcol = bars.map(b => b.len);
+        mh.forEach((h, i) => {
+          const d = document.createElement('div'); d.className = 'mbar';
+          d.style.height = h + '%'; d.style.background = mcol[i]; d.id = 'mbar' + i;
+          minimap.appendChild(d);
+        });
+
+        // ===================== TIMELINE =====================
+        window.__timelines = window.__timelines || {};
+        const tl = gsap.timeline({ paused: true });
+
+        // ambient (finite repeats over 26s; cycle 6s => ceil(26/6)-1 = 4)
+        tl.to('.amb-glow.a', { scale: 1.12, duration: 6, ease: 'sine.inOut', yoyo: true, repeat: 4 }, 0);
+        tl.to('.amb-glow.b', { scale: 1.1, duration: 7, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 0);
+
+        // --- frame in ---
+        tl.from('.host-window', { y: 40, opacity: 0, scale: 0.985, duration: 0.7, ease: 'power3.out' }, 0.15);
+        tl.from('.titlebar > *', { y: -12, opacity: 0, duration: 0.4, ease: 'power2.out', stagger: 0.06 }, 0.45);
+        tl.from('.chat-col .col-head', { x: -16, opacity: 0, duration: 0.4, ease: 'power2.out' }, 0.55);
+        tl.from('.viewer-head', { y: -14, opacity: 0, duration: 0.45, ease: 'power2.out' }, 0.55);
+        tl.from('.eventbus', { y: 16, opacity: 0, duration: 0.5, ease: 'power2.out' }, 0.7);
+        tl.from('#legend, .minimap, .rhead', { opacity: 0, duration: 0.4, ease: 'power1.out', stagger: 0.05 }, 0.6);
+
+        // intro lower-third
+        tl.fromTo('#lowerIntro', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, 0.9);
+        tl.to('#lowerIntro', { opacity: 0, y: -10, duration: 0.5, ease: 'power2.in' }, 3.2);
+
+        // ---- BEAT 1: user asks ----
+        tl.from('#msg1', { y: 18, opacity: 0, scale: 0.96, duration: 0.45, ease: 'back.out(1.5)' }, 1.7);
+        tl.from('#attach1', { y: 12, opacity: 0, duration: 0.35, ease: 'power2.out' }, 2.05);
+
+        // ---- BEAT 2: ontoolinput ----
+        tl.from('#bot1', { y: 14, opacity: 0, duration: 0.4, ease: 'power2.out' }, 3.7);
+        tl.from('#chip1', { y: 12, opacity: 0, duration: 0.4, ease: 'back.out(1.4)' }, 4.0);
+        // activate ontoolinput pill
+        activatePill(tl, '#p_input', 4.2);
+        // analyzing state on
+        tl.to('#analyzing', { opacity: 1, duration: 0.3, ease: 'power1.out' }, 4.3);
+        tl.to('#spinner', { rotation: 360, duration: 0.9, ease: 'none', repeat: 1 }, 4.3);
+
+        // ---- BEAT 3: ontoolresult ----
+        deactivatePill(tl, '#p_input', 5.7);
+        activatePill(tl, '#p_result', 5.8);
+        tl.to('#analyzing', { opacity: 0, duration: 0.3, ease: 'power1.in' }, 5.7);
+        tl.from('.tline', { opacity: 0, x: -10, duration: 0.35, ease: 'power1.out', stagger: 0.03 }, 5.9);
+        // highlight bars fade/scale in (length colors), staggered — single tween (opacity+scaleX)
+        tl.fromTo('.hl',
+          { opacity: 0, scaleX: 0.4, transformOrigin: 'left center' },
+          { opacity: 0.82, scaleX: 1, duration: 0.45, ease: 'power3.out', stagger: 0.06 }, 6.4);
+        // stat values + legend
+        tl.from('.statbar .stat', { y: 10, opacity: 0, duration: 0.4, ease: 'power2.out', stagger: 0.08 }, 7.0);
+        tl.from('.legend-stops .lswatch', { opacity: 0, y: 8, duration: 0.35, ease: 'power1.out', stagger: 0.05 }, 7.2);
+        tl.from('.minimap .mbar', { scaleY: 0, transformOrigin: 'bottom', opacity: 0, duration: 0.45, ease: 'power3.out', stagger: 0.04 }, 7.3);
+        tl.from('#rrow1, #rrow2, #rrow3, #rrow4', { x: 16, opacity: 0, duration: 0.4, ease: 'power2.out', stagger: 0.08 }, 7.6);
+        // color the ranked rows' left border to match length palette
+        tl.set('#rrow1', { borderLeftColor: '#a93d35' }, 7.6);
+        tl.set('#rrow2', { borderLeftColor: '#c2554a' }, 7.68);
+        tl.set('#rrow3', { borderLeftColor: '#b78524' }, 7.76);
+        tl.set('#rrow4', { borderLeftColor: '#7d93a4' }, 7.84);
+
+        // ---- BEAT 4: hover sync-list ----
+        // cursor enters and glides to longest bar (hl3 ~ top 40%, near its right end)
+        tl.set('#cursor', { left: 360, top: 120 }, 9.0);
+        tl.to('#cursor', { opacity: 1, duration: 0.25, ease: 'power1.out' }, 9.1);
+        tl.to('#cursor', { left: 540, top: 250, duration: 0.9, ease: 'power2.inOut' }, 9.3);
+        deactivatePill(tl, '#p_result', 9.9);
+        activatePill(tl, '#p_sync', 10.0);
+        // hovered bar pops + glow
+        tl.to('#hl3', { scale: 1.05, transformOrigin: 'left center', boxShadow: '0 0 0 3px rgba(169,61,53,0.35)', duration: 0.35, ease: 'back.out(2)' }, 10.2);
+        tl.to('.hl:not(#hl3)', { opacity: 0.4, duration: 0.35, ease: 'power1.out' }, 10.2);
+        // matching ranked row + minimap bar light up in sync
+        tl.to('#rrow1', { backgroundColor: '#fbeeec', scale: 1.02, duration: 0.35, ease: 'power2.out' }, 10.3);
+        tl.to('#mbar3', { scaleY: 1.0, backgroundColor: '#a93d35', boxShadow: '0 -2px 8px rgba(169,61,53,0.5)', duration: 0.35, ease: 'power2.out' }, 10.3);
+        // hold, then release dim
+        tl.to('.hl:not(#hl3)', { opacity: 0.82, duration: 0.4, ease: 'power1.inOut' }, 12.2);
+        tl.to('#hl3', { scale: 1.0, boxShadow: '0 0 0 0 rgba(169,61,53,0)', duration: 0.4, ease: 'power1.inOut' }, 12.2);
+        tl.to('#rrow1', { backgroundColor: '#ffffff', scale: 1.0, duration: 0.4, ease: 'power1.inOut' }, 12.2);
+        tl.to('#cursor', { opacity: 0, duration: 0.3, ease: 'power1.in' }, 12.3);
+
+        // ---- BEAT 5: re-lens (abstractness) — recolor in place ----
+        tl.from('#msg2', { y: 18, opacity: 0, scale: 0.96, duration: 0.45, ease: 'back.out(1.5)' }, 13.0);
+        tl.from('#chip2', { y: 12, opacity: 0, duration: 0.4, ease: 'back.out(1.4)' }, 13.5);
+        // event: input then result pulse
+        deactivatePill(tl, '#p_sync', 13.7);
+        activatePill(tl, '#p_input', 13.8);
+        deactivatePill(tl, '#p_input', 14.5);
+        activatePill(tl, '#p_result', 14.6);
+        // viewer title swap (crossfade two stacked spans)
+        tl.to('#vtitleA', { opacity: 0, duration: 0.4, ease: 'power1.in' }, 14.2);
+        tl.to('#vtitleB', { opacity: 1, duration: 0.4, ease: 'power1.out' }, 14.3);
+        // sub-title crossfade (stacked spans, no text mutation)
+        tl.to('#vsubA', { opacity: 0, duration: 0.35, ease: 'power1.in' }, 14.2);
+        tl.to('#vsubB', { opacity: 1, duration: 0.4, ease: 'power1.out' }, 14.4);
+        // recolor each highlight bar to its abstractness color
+        bars.forEach((b, i) => {
+          tl.to('#' + b.id, { backgroundColor: b.abs, duration: 0.5, ease: 'power2.inOut' }, 14.4 + i * 0.05);
+        });
+        // legend label crossfade + swatch recolor
+        tl.to('#legLabA', { opacity: 0, duration: 0.35, ease: 'power1.in' }, 14.4);
+        tl.to('#legLabB', { opacity: 1, duration: 0.4, ease: 'power1.out' }, 14.5);
+        absSwatch.forEach((c, i) => tl.to('#sw' + i, { backgroundColor: c, duration: 0.5, ease: 'power2.inOut' }, 14.5 + i * 0.05));
+        // recolor minimap bars
+        bars.forEach((b, i) => tl.to('#mbar' + i, { backgroundColor: b.abs, duration: 0.5, ease: 'power2.inOut' }, 14.4 + i * 0.05));
+        tl.to('#rrow1', { borderLeftColor: '#5169b4', duration: 0.4 }, 14.6);
+        tl.to('#rrow2', { borderLeftColor: '#caa046', duration: 0.4 }, 14.68);
+        tl.to('#rrow3', { borderLeftColor: '#5169b4', duration: 0.4 }, 14.76);
+        tl.to('#rrow4', { borderLeftColor: '#2d8a70', duration: 0.4 }, 14.84);
+
+        // ---- BEAT 6: onhostcontextchanged -> dark ----
+        deactivatePill(tl, '#p_result', 17.7);
+        activatePill(tl, '#p_ctx', 17.9);
+        // window + surfaces darken, ink lightens
+        tl.to('.theme-bg', { backgroundColor: '#17140f', duration: 0.8, ease: 'power2.inOut' }, 18.1);
+        tl.to('.theme-surface', { backgroundColor: '#211d18', duration: 0.8, ease: 'power2.inOut' }, 18.15);
+        tl.to('#pageCard', { backgroundColor: '#1c1813', borderColor: '#3a342c', duration: 0.8, ease: 'power2.inOut' }, 18.15);
+        tl.to('.tline', { backgroundColor: '#34302a', duration: 0.7, ease: 'power2.inOut' }, 18.2);
+        tl.to('.theme-ink', { color: '#ece7df', duration: 0.7, ease: 'power2.inOut' }, 18.2);
+        tl.to('.theme-muted', { color: '#9c958a', duration: 0.7, ease: 'power2.inOut' }, 18.2);
+        tl.to('.rrow', { backgroundColor: '#211d18', borderColor: '#3a342c', duration: 0.7, ease: 'power2.inOut' }, 18.2);
+        tl.to('.msg.bot', { backgroundColor: '#2a2620', color: '#ece7df', duration: 0.7, ease: 'power2.inOut' }, 18.2);
+        tl.to('.titlebar', { borderBottomColor: '#3a342c', duration: 0.7 }, 18.2);
+        tl.fromTo('#themeChip', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.4, ease: 'back.out(1.6)' }, 19.4);
+
+        // ---- CLOSE ----
+        tl.fromTo('#lowerOutro', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, 21.6);
+        tl.set('#lowerOutro .big', { color: '#ece7df' }, 21.6);
+        // final fade (only allowed exit, last beat)
+        tl.to(['#lowerOutro'], { opacity: 0, duration: 0.7, ease: 'power2.in' }, 24.9);
+        tl.to('#eventbus', { opacity: 0, duration: 0.6, ease: 'power2.in' }, 25.0);
+
+        window.__timelines['root'] = tl;
+
+        // helpers: one pill active at a time (glow on / off)
+        function activatePill(tl, sel, t) {
+          tl.to(sel, { opacity: 1, backgroundColor: '#c15f3c', color: '#ffffff', borderColor: '#c15f3c', scale: 1.06,
+            boxShadow: '0 6px 18px -6px rgba(193,95,60,0.7)', duration: 0.3, ease: 'back.out(2)' }, t);
+        }
+        function deactivatePill(tl, sel, t) {
+          tl.to(sel, { opacity: 0.5, backgroundColor: '#ffffff', color: '#8a8276', borderColor: '#dcd9d2', scale: 1.0,
+            boxShadow: '0 0 0 0 rgba(0,0,0,0)', duration: 0.3, ease: 'power2.in' }, t);
+        }
+      </script>
+    </div>
+  </body>
+</html>

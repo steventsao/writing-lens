@@ -1,31 +1,66 @@
 {
-  "name": "writing-lens",
-  "private": true,
-  "type": "module",
+  "name": "writing-lens-mcp",
   "version": "0.1.0",
-  "description": "Standalone PDF lens lab for source-controlled writing lens plugins.",
+  "type": "module",
+  "description": "MCP App server that runs writing lenses (sentence length, abstractness, punctuation density, Gemini embedding axis) over text and returns an interactive highlight overlay. Also a Cloudflare-hosted SPA lens lab.",
+  "license": "MIT",
+  "author": "Steven Tsao",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/steventsao/writing-lens.git"
+  },
+  "homepage": "https://github.com/steventsao/writing-lens",
+  "bugs": "https://github.com/steventsao/writing-lens/issues",
+  "keywords": ["mcp", "mcp-app", "writing", "lens", "modelcontextprotocol", "claude"],
+  "bin": {
+    "writing-lens-mcp": "dist/mcp/index.js"
+  },
+  "files": [
+    "dist/mcp",
+    "manifest.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
     "preview": "vite preview",
+    "typecheck:web": "tsc",
+    "typecheck:mcp": "tsc -p mcp/tsconfig.json",
+    "build:web": "npm run typecheck:web && vite build",
+    "build:viewer": "vite build --config vite.mcp.config.ts",
+    "build:mcp": "npm run typecheck:mcp && npm run build:viewer && esbuild mcp/main.ts --bundle --platform=node --format=esm --target=node18 --outfile=dist/mcp/index.js --packages=external --banner:js=\"#!/usr/bin/env node\" && node -e \"require('fs').copyFileSync('dist/mcp-app/viewer.html','dist/mcp/viewer.html')\"",
+    "build": "npm run build:web && npm run build:mcp",
+    "test": "npm run build:mcp && node scripts/smoke-mcp.mjs",
+    "start:mcp": "node dist/mcp/index.js",
+    "prepublishOnly": "npm run build:mcp",
+    "build:mcpb": "npm run build:mcp && node build-mcpb.mjs",
     "worker:dev": "wrangler dev",
-    "deploy": "pnpm run build && wrangler deploy"
+    "deploy": "npm run build:web && wrangler deploy"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.2",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260429.1",
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "esbuild": "^0.25.0",
     "esbuild-wasm": "^0.28.0",
     "pdfjs-dist": "^5.5.207",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-icons": "^5.6.0",
-    "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260429.1",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.0",
+    "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.3.3",
     "wrangler": "^4.86.0"
   }
 }

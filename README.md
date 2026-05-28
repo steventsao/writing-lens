@@ -17,6 +17,46 @@ and dynamic plugins from [Rhys Sullivan](https://github.com/RhysSullivan/dynamic
   call runs in its own Cloudflare WorkerLoader isolate.
 - Built-in lenses: sentence length, concrete abstractness, punctuation density,
   Gemini embedding axis.
+- Scope: one plugin primitive (`analyzeDocument`), no capability grants, no
+  npm deps in plugins. For the richer pattern (per-plugin grants, UI iframes,
+  npm-resolved bundles) see [Rhys's reference repo](https://github.com/RhysSullivan/dynamic-software/tree/main/dynamic-software-demo).
+- **MCP App server (stdio):** the same lens engine, exposed as a Model Context
+  Protocol server with an interactive viewer — see below.
+
+## MCP server (stdio)
+
+The lens engine is also published as a stdio [MCP App](https://modelcontextprotocol.io)
+server (`writing-lens-mcp`). It reuses this repo's lens engine (`plugins/`, `src/`) — no
+duplication — and renders results as an interactive highlight overlay inside MCP hosts
+like Claude Desktop.
+
+- **Tools:** `analyze_writing` (`{ text, lens?, settings? }` → overlay + text summary,
+  linked to the `ui://writing-lens/viewer.html` resource) and `list_lenses`.
+- **Lenses:** `sentence-length`, `abstractness`, `punctuation-density` (no key), and
+  `gemini-embedding` (needs `OPENROUTER_API_KEY`).
+
+```bash
+npm install
+npm run build:mcp
+node dist/mcp/index.js          # stdio
+```
+
+Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "writing-lens": {
+      "command": "npx",
+      "args": ["-y", "writing-lens-mcp"],
+      "env": { "OPENROUTER_API_KEY": "sk-or-..." }
+    }
+  }
+}
+```
+
+`npm run build:mcpb` produces a one-click `.mcpb` bundle. MCP source lives in `mcp/`
+(server + stdio entry) and `mcp-app/` (the single-file React viewer).
 
 ## Install
 
